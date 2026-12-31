@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>焙煎カード（店舗用）</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app"></main>
+<script src="config.js"></script>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="common.js"></script>
+<script>
+/* 店舗用：会員証の読み取り、その場の購入記録（豆・焙煎度・挽き目・量）、紙カードの引き継ぎ */
+let ROASTS = [], GRINDS = [], MENU = [], BEANS = [];
+let SHOP = '';
+
+async function boot() {
+  loading();
+  try {
+    if (!(await startLiff())) return;
+  } catch (e) {
+    return show(liffErrorBox(e, boot));
+  }
+  const r = await api('staffHello');
+  if (!r.ok) return show(errorBox(r.message, boot));
+  if (r.status !== '許可') {
+    return show(staffTop(), h('div', { class: 'card' }, [
+      h('h2', { text: r.status === '停止' ? 'このアカウントは停止中です' : r.status === '店舗未設定' ? '店舗が設定されていません' : '利用を申請しました' }),
+      h('p', { text: r.status === '店舗未設定' ? 'スプレッドシートの「店舗スタッフ」シートで、このタブレットの「店舗」を選んでください。'
+        : 'オーナーがスプレッドシートの「店舗スタッフ」シートで、状態を「許可」にし、店舗を選ぶと使えます。' }),
+      h('p', { class: 'muted', text: 'LINEユーザーID：' + r.userId }),
+      h('button', { class: 'btn sub', type: 'button', text: 'もう一度確認する', onclick: boot })
+    ]));
+  }
+  ROASTS = r.roasts || [];
+  GRINDS = r.grinds || [];
+  MENU = r.menu || [];
+  BEANS = r.beans || [];
+  SHOP = r.shop || '';
+  homeView();
+}
+
+function staffTop() {
+  return h('div', {}, [h('p', { class: 'shop', text: CFG.shopName + (SHOP ? '｜' + SHOP : '') }), h('h1', { text: '焙煎カード 店舗用' })]);
+}
+
+function homeView(message) {
+  const input = h('input', { type: 'text', id: 'code', autocapitalize: 'characters', maxlength: '11', placeholder: '例：MABC1234XYZ' });
+  const err = h('p', { class: 'muted', role: 'alert', 'aria-live': 'polite', text: message || '' });
+  show(staffTop(), h('div', { class: 'card' }, [
+    h('h2', { text: '会員証を読み取る' }),
+    h('button', { class: 'btn', type: 'button', text: 'カメラで読み取る', onclick: scan }),
+    err,
+    h('label', { for: 'code', text: '読み取れないときは、会員証の下の番号を入力' }), input,
+    h('button', { class: 'btn sub', type: 'button', text: '番号で探す', onclick: () => {
+      if (!input.value.trim()) { err.textContent = '番号を入力してください。'; return; }
+      lookup(input.value);
+    } })
+  ]));
+}
+
+async function scan() {
+  try {
+    const res = await liff.scanCodeV2();
+    if (res && res.value) lookup(res.value);
+  } catch (e) {
+    homeView('カメラを使えませんでした。番号で探してください。');
+  }
+}
+
+async function lookup(code) {
+  loading('お客様を探しています…');
+  const r = await api('lookup', { code: code.trim().toUpperCase() });
+  if (!r.ok) return homeView(r.message);
+  memberView(code.trim().toUpperCase(), r);
+}
+
+function memberView(code, r) {
+  const m = r.member;
+  const cart = [];          // 選んだ豆：{ name, label, roast, grind, grams, bags }
+  let query = '', useAll = false;
+  const listArea = h('div', { class: 'beanList' });
+  const cartArea = h('div', {});
+  const err = h('p', { class: 'muted', role: 'alert', 'aria-live': 'polite' });
+  const saveBtn = h('button', { class: 'btn', type: 'button', text: '記録する', disabled: true });
+  const search = h('input', { type: 'search', id: 'q', placeholder: '豆の名前で探す（例：ケニア）', autocomplete: 'off',
+    oninput: () => { query = search.value.trim(); renderList(); } });
+  const norm = t => String(t || '').normalize('NFKC').toLowerCase().replace(/[\s・･]/g, '');
+
+  function renderList() {
+    const q = norm(query);
+    const base = useAll ? BEANS : MENU;
+    const hits = base.filter(b => !q || norm(b.label).includes(q) || norm(b.name).includes(q)).slice(0, 40);
+    const nodes = hits.map(b => {
+      const on = cart.some(c => c.name === b.name);
+      return h('button', { class: 'bean', type: 'button', 'aria-pressed': String(on), text: b.label, onclick: () => {
+        const i = cart.findIndex(c => c.name === b.name);
+        if (i >= 0) cart.splice(i, 1);
+        else if (cart.length < 10) cart.push({ name: b.name, label: b.label, roast: '', grind: GRINDS[0] || '', grams: b.grams || 200, bags: 1 });
+        renderList(); renderCart();
+      } });
+    });
+    const empty = !hits.length ? h('p', { class: 'muted', text: useAll ? '見つかりません。' : (MENU.length ? 'この店の豆に見つかりません。' : 'この店の豆がまだ登録されていません（スプレッドシートの「店頭の豆」）。') }) : null;
+    const toggle = h('button', { class: 'link', type: 'button', text: useAll ? 'この店の豆だけに戻す' : 'すべての豆から探す', onclick: () => { useAll = !useAll; renderList(); } });
+    listArea.replaceChildren(...nodes, ...(empty ? [empty] : []), toggle);
+  }
+
+  function chips(label, options, value, onPick) {
+    return h('div', { class: 'picks', role: 'group', 'aria-label': label }, options.map(name =>
+      h('button', { class: 'pick', type: 'button', 'aria-pressed': String(value === name), text: name, onclick: () => onPick(name) })));
+  }
+
+  function stepper(label, value, min, max, step, onChange, unit) {
+    const set = v => onChange(Math.min(max, Math.max(min, v)));
+    return h('div', { class: 'stepper', role: 'group', 'aria-label': label }, [
+      h('button', { class: 'pick', type: 'button', 'aria-label': label + 'を減らす', text: '−', onclick: () => set(value - step) }),
+      h('span', { class: 'val', text: value + unit }),
+      h('button', { class: 'pick', type: 'button', 'aria-label': label + 'を増やす', text: '＋', onclick: () => set(value + step) })
+    ]);
+  }
+
+  function renderCart() {
+    if (!cart.length) {
+      cartArea.replaceChildren(h('p', { class: 'muted', text: '上の一覧から、お客様が買った豆を選んでください（複数選べます）。' }));
+      saveBtn.disabled = true;
+      return;
+    }
+    cartArea.replaceChildren(...cart.map((c, i) => h('div', { class: 'cartItem' }, [
+      h('div', { class: 'cartHead' }, [
+        h('p', { class: 'label', text: c.label }),
+        h('button', { class: 'link', type: 'button', text: '外す', 'aria-label': c.label + 'を外す', onclick: () => { cart.splice(i, 1); renderList(); renderCart(); } })
+      ]),
+      h('p', { class: 'small', text: '焙煎度' }),
+      chips(c.label + 'の焙煎度', ROASTS, c.roast, v => { c.roast = v; renderCart(); }),
+      h('p', { class: 'small', text: '挽き目' }),
+      chips(c.label + 'の挽き目', GRINDS, c.grind, v => { c.grind = v; renderCart(); }),
+      h('div', { class: 'amount' }, [
+        h('div', {}, [h('p', { class: 'small', text: '1袋のグラム' }), stepper(c.label + 'のグラム', c.grams, 50, 1000, 50, v => { c.grams = v; renderCart(); }, 'g')]),
+        h('div', {}, [h('p', { class: 'small', text: '袋数' }), stepper(c.label + 'の袋数', c.bags, 1, 20, 1, v => { c.bags = v; renderCart(); }, '袋')])
+      ])
+    ])));
+    const missing = cart.filter(c => !c.roast).map(c => c.label);
+    saveBtn.disabled = !!missing.length;
+    err.textContent = missing.length ? '焙煎度を選んでください：' + missing.join('、') : '';
+  }
+
+  saveBtn.addEventListener('click', async () => {
+    saveBtn.disabled = true; saveBtn.textContent = '記録しています…';
+    const res = await api('record', { code: code, items: cart.map(c => ({ name: c.name, roast: c.roast, grind: c.grind, grams: c.grams, bags: c.bags })) });
+    if (!res.ok) { saveBtn.disabled = false; saveBtn.textContent = '記録する'; err.textContent = res.message; return; }
+    doneView(res.member, cart);
+  });
+
+  show(
+    staffTop(),
+    h('div', { class: 'card soft' }, [h('h2', { text: m.name + ' さん' }), h('p', { class: 'muted', text: '会員番号 ' + m.code })]),
+    m.paperDone ? null : paperBox(code),
+    todayBox(code, r.today || []),
+    h('div', { class: 'card' }, [
+      h('h2', { text: '買った豆を選ぶ' }),
+      h('label', { for: 'q', class: 'sr', text: '豆の名前で探す' }), search,
+      listArea
+    ]),
+    h('div', { class: 'card' }, [h('h2', { text: '焙煎度・挽き目・量' }), cartArea, err, saveBtn]),
+    h('button', { class: 'btn sub', type: 'button', text: '最初に戻る', onclick: () => homeView() })
+  );
+  renderList(); renderCart();
+}
+
+/** 今日この店で記録した分。照合前なら取り消せる */
+function todayBox(code, visits) {
+  if (!visits.length) return null;
+  const box = h('div', { class: 'card' });
+  const render = list => {
+    if (!list.length) { box.replaceChildren(h('p', { class: 'muted', text: '今日の記録はありません。' })); return; }
+    box.replaceChildren(h('h2', { text: '今日このお店で記録した分' }), ...list.map(v => h('div', { class: 'visit' }, [
+      h('p', { class: 'meta' }, [h('span', { text: v.time }), v.matched ? h('span', { class: 'tag', text: '会計と照合済み' }) : null]),
+      h('p', { class: 'lines', text: v.items.map(i => i.name + '（' + i.roast + '・' + i.grind + '・' + i.grams + 'g×' + i.bags + '）').join('、') }),
+      v.matched ? null : h('button', { class: 'link', type: 'button', text: 'この記録を取り消す', onclick: async () => {
+        if (!confirm(v.time + ' の記録を取り消しますか？')) return;
+        const res = await api('cancel', { code: code, visitId: v.visitId });
+        if (!res.ok) { alert(res.message); return; }
+        render(res.today || []);
+      } })
+    ])));
+  };
+  render(visits);
+  return box;
+}
+
+function paperBox(code) {
+  const stamps = h('input', { type: 'number', id: 'stamps', min: '0', max: '999', inputmode: 'numeric' });
+  const memo = h('input', { type: 'text', id: 'memo', maxlength: '200' });
+  const err = h('p', { class: 'muted', role: 'alert', 'aria-live': 'polite' });
+  const box = h('details', { class: 'card' }, [
+    h('summary', { text: '紙の焙煎カードを持っていたら、引き継ぐ' }),
+    h('label', { for: 'stamps', text: '紙カードのスタンプ数' }), stamps,
+    h('label', { for: 'memo' }, ['メモ', h('span', { class: 'opt', text: '任意。よく買う豆など' })]), memo,
+    err,
+    h('button', { class: 'btn sub', type: 'button', text: '引き継ぐ', onclick: async () => {
+      if (stamps.value === '') { err.textContent = 'スタンプ数を入力してください。'; return; }
+      const r = await api('paper', { code: code, stamps: stamps.value, memo: memo.value });
+      if (!r.ok) { err.textContent = r.message; return; }
+      box.replaceChildren(h('p', { class: 'done', text: '紙カードを引き継ぎました' }));
+    } })
+  ]);
+  return box;
+}
+
+function doneView(m, cart) {
+  show(staffTop(), h('div', { class: 'card center' }, [
+    h('p', { class: 'done', text: '記録しました' }),
+    h('p', { text: m.name + ' さんのLINEの購入履歴に、すぐ反映されます。' }),
+    h('ul', { class: 'savedList' }, cart.map(c => h('li', { text: c.label + '　' + c.roast + '・' + c.grind + '・' + c.grams + 'g×' + c.bags + '袋' }))),
+    h('p', { class: 'muted', text: 'STORESの会計とは、次の同期で自動で照合します。会計はいつもどおりSTORESで行ってください。' }),
+    h('button', { class: 'btn', type: 'button', text: '次のお客様', onclick: () => homeView() })
+  ]));
+}
+
+boot();
+</script>
+</body>
+</html>

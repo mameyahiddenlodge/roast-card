@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>焙煎カード</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app"></main>
+<script src="config.js"></script>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="common.js"></script>
+<script>
+/* お客様用：登録、会員証、購入履歴 */
+async function boot() {
+  loading();
+  try {
+    if (!(await startLiff())) return;
+  } catch (e) {
+    show(liffErrorBox(e, boot));
+    return;
+  }
+  const me = await api('me');
+  if (!me.ok) return show(errorBox(me.message, boot));
+  if (!me.registered) return registerView();
+  if (me.stopped) return show(errorBox('この焙煎カードは現在お使いいただけません。お店にお問い合わせください。'));
+  cardView(me);
+}
+
+function header() {
+  return h('div', {}, [h('p', { class: 'shop', text: CFG.shopName }), h('h1', { text: '焙煎カード' })]);
+}
+
+function registerView(message) {
+  const name = h('input', { type: 'text', id: 'name', autocomplete: 'name', required: true, maxlength: '40' });
+  const phone = h('input', { type: 'tel', id: 'phone', autocomplete: 'tel', maxlength: '20' });
+  const email = h('input', { type: 'email', id: 'email', autocomplete: 'email', maxlength: '100' });
+  const msgs = h('input', { type: 'checkbox', id: 'msgs', checked: true });
+  const evals = h('input', { type: 'checkbox', id: 'evals' });
+  const err = h('p', { class: 'muted', id: 'err', role: 'alert', 'aria-live': 'polite', text: message || '' });
+  const btn = h('button', { class: 'btn', type: 'submit', text: '登録する' });
+  const form = h('form', { class: 'card', novalidate: true, onsubmit: async (ev) => {
+    ev.preventDefault();
+    if (!name.value.trim()) { err.textContent = 'お名前を入力してください。'; name.focus(); return; }
+    btn.disabled = true; btn.textContent = '登録しています…';
+    const r = await api('register', { name: name.value, phone: phone.value, email: email.value, allowMessages: msgs.checked, allowEvaluation: evals.checked });
+    if (!r.ok) { btn.disabled = false; btn.textContent = '登録する'; err.textContent = r.message; return; }
+    cardView(r);
+  } }, [
+    h('h2', { text: 'はじめに登録してください' }),
+    h('p', { class: 'muted', text: '買った豆と焙煎度が、ここに記録されていきます。' }),
+    h('label', { for: 'name', text: 'お名前' }), name,
+    h('label', { for: 'phone' }, ['電話番号', h('span', { class: 'opt', text: '任意' })]), phone,
+    h('label', { for: 'email' }, ['メールアドレス', h('span', { class: 'opt', text: '任意' })]), email,
+    h('p', { class: 'muted', text: 'ネットショップでお買い物されている方は、同じメールアドレスか電話番号を入れると、これまでの記録とまとまります。' }),
+    h('label', { class: 'check' }, [msgs, h('span', { text: '新しい豆や飲み頃のお知らせをLINEで受け取る' })]),
+    h('label', { class: 'check' }, [evals, h('span', { text: '今後つける豆の評価を、お店がおすすめを考えるのに使ってよい' })]),
+    err, btn
+  ]);
+  name.setAttribute('aria-describedby', 'err');
+  show(header(), form);
+}
+
+function cardView(me) {
+  const qr = h('div', { class: 'qr', role: 'img', 'aria-label': '会員証のQRコード' });
+  show(
+    header(),
+    h('section', { class: 'card soft' }, [
+      h('h2', { text: me.name + ' さんの会員証' }),
+      h('p', { class: 'muted', text: 'お会計のときに、この画面をスタッフに見せてください。' }),
+      qr,
+      h('p', { class: 'code', text: me.code })
+    ]),
+    h('section', { class: 'card' }, [h('h2', { text: '買った豆の記録' }), historyList(me.history)])
+  );
+  new QRCode(qr, { text: me.code, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
+}
+
+boot();
+</script>
+</body>
+</html>
