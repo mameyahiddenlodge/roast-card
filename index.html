@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>焙煎カード</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Inter:wght@400;600&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="customer.css">
 </head>
-<body>
+<body class="c">
 <main id="app"></main>
 <script src="config.js"></script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -30,8 +31,24 @@ async function boot() {
   cardView(me);
 }
 
-function header() {
-  return h('div', {}, [h('p', { class: 'shop', text: CFG.shopName }), h('h1', { text: '焙煎カード' })]);
+/** 写真の見出し（BEANS CARD / Sea, Mountains & Coffee Culture.） */
+function hero() {
+  return h('header', { class: 'hero' }, [
+    h('p', { class: 'hero-tag', text: 'BEANS CARD' }),
+    h('h1', { class: 'hero-title cp' }, [
+      h('span', { class: 'l1', text: 'Sea, Mountains' }),
+      h('span', { class: 'l2', text: '&' }),
+      h('span', { class: 'l3', text: 'Coffee Culture.' })
+    ]),
+    h('p', { class: 'hero-vol', text: 'VOL. 01 — KOBE' })
+  ]);
+}
+
+function footer() {
+  return h('footer', { class: 'c-foot' }, [
+    h('img', { src: 'img/logo.png', alt: 'Coffee Roasters まめや', width: '112', height: '53' }),
+    h('p', { text: 'Make it a little better!' })
+  ]);
 }
 
 function registerView(message) {
@@ -61,22 +78,62 @@ function registerView(message) {
     err, btn
   ]);
   name.setAttribute('aria-describedby', 'err');
-  show(header(), form);
+  show(hero(), h('div', { class: 'c-body' }, [form]), footer());
 }
 
+const ROAST_COLORS = { 'CINNAMON': '#D9B48A', 'MEDIUM': '#C99A68', 'MEDIUM HIGH': '#B07A4C', 'HIGH': '#96603A', 'CITY': '#7C4A2C', 'FULL CITY': '#613722', 'FRENCH': '#472718', 'ITALIAN': '#2E1910' };
+const FIRST_ROWS = 8;
+
 function cardView(me) {
-  const qr = h('div', { class: 'qr', role: 'img', 'aria-label': '会員証のQRコード' });
+  const qr = h('div', { class: 'c-qr', role: 'img', 'aria-label': '会員証のQRコード' });
+  const items = me.history || [];
+  const list = h('div', { class: 'c-list' });
+  const renderRows = (all) => {
+    const rows = (all ? items : items.slice(0, FIRST_ROWS)).map((it, i) => contentRow(it, items.length - i));
+    const rest = items.length - FIRST_ROWS;
+    const more = !all && rest > 0
+      ? h('button', { class: 'c-more', type: 'button', text: 'もっと見る（残り ' + rest + ' 件）', onclick: () => renderRows(true) })
+      : null;
+    list.replaceChildren(...(rows.length ? rows : [h('p', { class: 'c-empty', text: 'まだ記録はありません。お会計のときに会員証を見せてください。' })]), ...(more ? [more] : []));
+  };
+  renderRows(false);
+
   show(
-    header(),
-    h('section', { class: 'card soft' }, [
-      h('h2', { text: me.name + ' さんの会員証' }),
-      h('p', { class: 'muted', text: 'お会計のときに、この画面をスタッフに見せてください。' }),
-      qr,
-      h('p', { class: 'code', text: me.code })
+    hero(),
+    h('div', { class: 'c-body' }, [
+      h('section', { class: 'c-card', 'aria-label': '会員証' }, [
+        h('p', { class: 'c-label', text: 'MEMBER CARD' }),
+        h('p', { class: 'c-name', text: me.name + ' 様' }),
+        qr,
+        h('div', { class: 'c-code' }, [h('span', { class: 'num', text: 'No. ' + me.code }), h('span', { text: 'お会計時にご提示' })])
+      ]),
+      h('section', { class: 'c-contents' }, [
+        h('div', { class: 'c-head' }, [h('h2', { class: 'cp', text: 'Contents' }), h('p', { text: '購入の記録　全 ' + items.length + ' 件' })]),
+        list
+      ]),
+      h('section', { class: 'c-scale', 'aria-label': '焙煎度の色の見方' }, [
+        h('p', { class: 'c-label dark', text: 'ROAST SCALE' }),
+        h('div', { class: 'bar', 'aria-hidden': 'true' }, Object.keys(ROAST_COLORS).map(k => h('span', { style: 'background:' + ROAST_COLORS[k] }))),
+        h('div', { class: 'ends' }, [h('span', { text: '浅煎り CINNAMON' }), h('span', { text: 'ITALIAN 深煎り' })])
+      ])
     ]),
-    h('section', { class: 'card' }, [h('h2', { text: '買った豆の記録' }), historyList(me.history)])
+    footer()
   );
-  new QRCode(qr, { text: me.code, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
+  new QRCode(qr, { text: me.code, width: 210, height: 210, correctLevel: QRCode.CorrectLevel.M });
+}
+
+/** 購入の記録の1行：番号、豆の名前、日付と挽き目・量、焙煎度 */
+function contentRow(it, no) {
+  const detail = [it.grind, it.grams ? it.grams + 'g' + (it.qty > 1 ? ' × ' + it.qty : '') : (it.qty > 1 ? '× ' + it.qty : ''), it.variation].filter(Boolean).join('・');
+  const color = ROAST_COLORS[it.roast];
+  return h('article', { class: 'c-row' }, [
+    h('p', { class: 'no', text: String(no).padStart(2, '0') }),
+    h('div', { class: 'main' }, [
+      h('p', { class: 'bname', text: it.name }),
+      h('p', { class: 'meta' }, [h('span', { class: 'date', text: String(it.date).replace(/\//g, '.') }), detail ? '　' + detail : ''])
+    ]),
+    it.roast ? h('span', { class: 'roast' }, [h('span', { class: 'dot', style: 'background:' + (color || '#B8B0A3'), 'aria-hidden': 'true' }), it.roast]) : h('span')
+  ]);
 }
 
 boot();

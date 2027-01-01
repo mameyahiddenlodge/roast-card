@@ -1,0 +1,55 @@
+/* お客様用画面（A案 改訂版：写真の見出し＋Copperplate） */
+body.c { background: #FFFFFF; color: #1B1A18; font-family: 'Zen Kaku Gothic New', 'Hiragino Sans', sans-serif; }
+body.c main { padding: 0; max-width: 560px; }
+.cp { font-family: 'Copperplate', 'Copperplate Gothic Bold', 'Copperplate Gothic', 'Cinzel', serif; font-weight: 700; }
+
+.hero { position: relative; height: 214px; overflow: hidden; background: #2B4A5C url('img/hero.jpg') center / cover no-repeat; color: #FFE346; }
+.hero-tag { position: absolute; left: 16px; top: 19px; margin: 0; width: 60px; font-family: 'Inter', sans-serif; font-size: 11px; line-height: 1.2; letter-spacing: 0.22em; font-weight: 600; }
+.hero-title { position: absolute; left: 94px; top: 73px; margin: 0; font-size: 23px; line-height: 1.3; color: #FFE346; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+.hero-title span { display: block; white-space: nowrap; }
+.hero-title .l2 { padding-left: 142px; font-size: 19px; }
+.hero-title .l3 { padding-left: 118px; }
+.hero-vol { position: absolute; right: 14px; bottom: 6px; margin: 0; font-family: 'Inter', sans-serif; font-size: 9px; font-weight: 700; font-style: italic; letter-spacing: 0.12em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+
+.c-body { padding: 0 24px; }
+.c-card { padding: 24px 22px 20px; display: flex; flex-direction: column; gap: 16px; margin-top: 24px; }
+.c-label { margin: 0; font-family: 'Inter', sans-serif; font-size: 10px; letter-spacing: 0.24em; }
+.c-label.dark { color: #4A4740; font-weight: 600; letter-spacing: 0.22em; margin-bottom: 10px; }
+.c-name { margin: -10px 0 0; font-size: 20px; font-weight: 500; letter-spacing: 0.04em; }
+.c-qr { background: #FFFFFF; padding: 18px; display: flex; justify-content: center; }
+.c-code { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 11px; }
+.c-code .num { font-family: 'Inter', sans-serif; font-size: 12px; letter-spacing: 0.16em; }
+
+.c-contents { padding-top: 34px; }
+.c-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #1B1A18; padding-bottom: 8px; }
+.c-head h2 { margin: 0; font-size: 22px; letter-spacing: 0.04em; color: #193B4F; }
+.c-head p { margin: 0; font-size: 12px; color: #4A4740; }
+.c-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 12px 0; border-bottom: 1px solid #D8D2C4; }
+.c-row p { margin: 0; }
+.c-row .no { font-family: 'Cormorant Garamond', serif; font-size: 22px; line-height: 1; color: #2A4C33; }
+.c-row .main { min-width: 0; }
+.c-row .bname { font-size: 15px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-row .meta { margin-top: 3px; font-size: 11px; color: #4A4740; }
+.c-row .date { font-family: 'Inter', sans-serif; letter-spacing: 0.08em; }
+.c-row .roast { display: inline-flex; align-items: center; gap: 6px; font-family: 'Inter', sans-serif; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; white-space: nowrap; }
+.c-row .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.c-empty { padding: 18px 0; font-size: 13px; color: #4A4740; }
+.c-more { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 48px; margin-top: 12px; border: 1px solid #193B4F; background: transparent; color: #193B4F; font: inherit; font-size: 13px; letter-spacing: 0.08em; cursor: pointer; }
+.c-more:focus-visible { outline: 3px solid #193B4F; outline-offset: 2px; }
+
+.c-scale { padding: 20px 0 10px; }
+.c-scale .bar { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); height: 10px; }
+.c-scale .ends { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: #4A4740; }
+
+.c-foot { margin-top: 24px; padding: 24px 24px 28px; display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #1B1A18; }
+.c-foot img { width: 112px; height: auto; display: block; }
+.c-foot p { margin: 0; font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 16px; }
+
+/* 登録画面はこの画面の色に合わせる */
+body.c .card { border-radius: 0; border: 1px solid #D8D2C4; margin-top: 24px; }
+body.c .btn { border-radius: 0; background: #193B4F; color: #FFFFFF; }
+body.c .btn:active { background: #10283A; }
+body.c input[type=text], body.c input[type=tel], body.c input[type=email] { border-radius: 0; border: 1px solid #BDB5A6; background: #FFFFFF; }
+body.c .check input { accent-color: #193B4F; }
+body.c .card.error { border-color: #C9A27A; background: #FBF6EE; }
+body.c .spinner { border-color: #E6E0D4; border-top-color: #193B4F; }
