@@ -46,7 +46,7 @@ function hero() {
 
 function footer() {
   return h('footer', { class: 'c-foot' }, [
-    h('img', { src: 'img/logo.png', alt: 'Coffee Roasters まめや', width: '112', height: '53' }),
+    h('div', { class: 'logo', role: 'img', 'aria-label': 'Coffee Roasters まめや' }),
     h('p', { text: 'Make it a little better!' })
   ]);
 }
